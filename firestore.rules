@@ -1,0 +1,312 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isHexHash64(val) {
+      return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
+    }
+
+    // --- Validation Blueprints (Synced verbatim with firebase-blueprint.json) ---
+    function isValidCreation(data) {
+      return data.keys().hasAll([
+          'title', 'authorId', 'authorName', 'era', 'eraLabel',
+          'medium', 'paperStyle', 'content', 'excerpt', 'visibility',
+          'resonanceCount', 'blockIndex', 'previousHash', 'contentHash',
+          'merkleRoot', 'blockHash', 'cid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'authorId', 'authorName', 'era', 'eraLabel',
+          'year', 'lat', 'lng', 'tags',
+          'medium', 'paperStyle', 'content', 'excerpt', 'mediaDataUrl',
+          'location', 'visibility', 'resonanceCount',
+          'poolStatus', 'upvotes', 'downvotes', 'revisionCount',
+          'takedownDeadlineAt', 'queuedAt', 'publishedAt',
+          'blockIndex', 'previousHash', 'contentHash', 'merkleRoot',
+          'blockHash', 'cid', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
+        && data.era in ['ancient', 'manuscript', 'contemporary', 'future']
+        && data.eraLabel is string && data.eraLabel.size() >= 1 && data.eraLabel.size() <= 40
+        && (!('year' in data) || (data.year is int && data.year >= -50000 && data.year <= 3000))
+        && (!('lat' in data) || (data.lat is number && data.lat >= -90 && data.lat <= 90))
+        && (!('lng' in data) || (data.lng is number && data.lng >= -180 && data.lng <= 180))
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 5 && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 24))))
+        && data.medium in ['monologue', 'sketch', 'voice', 'artifact']
+        && data.paperStyle in ['xuan', 'kraft', 'stone']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 6000
+        && data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 240
+        && (!('mediaDataUrl' in data) || (data.mediaDataUrl is string && data.mediaDataUrl.size() <= 180000))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 60))
+        && data.visibility in ['public', 'private']
+        && data.resonanceCount is int && data.resonanceCount >= 0
+        && (!('poolStatus' in data) || data.poolStatus in ['appraisal', 'takedown_countdown', 'queued_public', 'world_live', 'removed'])
+        && (!('upvotes' in data) || (data.upvotes is int && data.upvotes >= 0))
+        && (!('downvotes' in data) || (data.downvotes is int && data.downvotes >= 0))
+        && (!('revisionCount' in data) || (data.revisionCount is int && data.revisionCount >= 0 && data.revisionCount <= 100))
+        && (!('takedownDeadlineAt' in data) || (data.takedownDeadlineAt is string && data.takedownDeadlineAt.size() <= 40))
+        && (!('queuedAt' in data) || (data.queuedAt is string && data.queuedAt.size() <= 40))
+        && (!('publishedAt' in data) || (data.publishedAt is string && data.publishedAt.size() <= 40))
+        && data.blockIndex is int && data.blockIndex >= 1
+        && isHexHash64(data.previousHash)
+        && isHexHash64(data.contentHash)
+        && isHexHash64(data.merkleRoot)
+        && isHexHash64(data.blockHash)
+        && data.cid is string && data.cid.size() >= 10 && data.cid.size() <= 80 && data.cid.matches('^[a-zA-Z0-9]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMarginNote(data, creationId) {
+      return data.keys().hasAll(['creationId', 'authorId', 'authorName', 'body', 'createdAt'])
+        && data.keys().hasOnly(['creationId', 'authorId', 'authorName', 'body', 'createdAt'])
+        && data.creationId == creationId
+        && isValidId(data.creationId)
+        && isValidId(data.authorId)
+        && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidResonance(data, creationId, userId) {
+      return data.keys().hasAll(['userId', 'creationId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'creationId', 'createdAt'])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.creationId == creationId
+        && isValidId(data.creationId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppraisalVote(data, creationId, userId) {
+      return data.keys().hasAll(['userId', 'creationId', 'vote', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'creationId', 'vote', 'createdAt'])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.creationId == creationId
+        && isValidId(data.creationId)
+        && data.vote in ['up', 'down']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId, creationId) {
+      return data.keys().hasAll(['userId', 'creationId', 'savedAt'])
+        && data.keys().hasOnly(['userId', 'creationId', 'savedAt'])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.creationId == creationId
+        && isValidId(data.creationId)
+        && data.savedAt is timestamp;
+    }
+
+    // --- Collection: /creations/{creationId} ---
+    match /creations/{creationId} {
+      allow get: if isValidId(creationId)
+        && (existing().visibility == 'public' || (isSignedIn() && existing().authorId == request.auth.uid));
+
+      allow list: if existing().visibility == 'public'
+        || (isSignedIn() && existing().authorId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(creationId)
+        && isValidCreation(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().resonanceCount == 0
+        && (!('poolStatus' in incoming()) || incoming().poolStatus == 'appraisal')
+        && (!('upvotes' in incoming()) || incoming().upvotes == 0)
+        && (!('downvotes' in incoming()) || incoming().downvotes == 0)
+        && (!('revisionCount' in incoming()) || incoming().revisionCount == 0)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(creationId)
+        && isValidCreation(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().blockIndex == existing().blockIndex
+        && incoming().previousHash == existing().previousHash
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Author updates editorial visibility or location metadata (hashes immutable)
+          (
+            existing().authorId == request.auth.uid
+            && incoming().contentHash == existing().contentHash
+            && incoming().merkleRoot == existing().merkleRoot
+            && incoming().blockHash == existing().blockHash
+            && incoming().cid == existing().cid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'location', 'updatedAt'])
+          )
+          ||
+          // Action 2: Author revises & resubmits an item during takedown_countdown back into appraisal
+          (
+            existing().authorId == request.auth.uid
+            && existing().poolStatus == 'takedown_countdown'
+            && incoming().poolStatus == 'appraisal'
+            && incoming().revisionCount == existing().revisionCount + 1
+            && incoming().upvotes == 0
+            && incoming().downvotes == 0
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'era', 'eraLabel', 'year', 'lat', 'lng', 'tags', 'location',
+              'content', 'excerpt', 'contentHash', 'merkleRoot', 'blockHash', 'cid',
+              'poolStatus', 'revisionCount', 'upvotes', 'downvotes', 'takedownDeadlineAt', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 3: Verified community member atomically records a single resonance
+          (
+            existing().visibility == 'public'
+            && incoming().contentHash == existing().contentHash
+            && incoming().merkleRoot == existing().merkleRoot
+            && incoming().blockHash == existing().blockHash
+            && incoming().cid == existing().cid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['resonanceCount', 'updatedAt'])
+            && incoming().resonanceCount == existing().resonanceCount + 1
+            && existsAfter(/databases/$(database)/documents/creations/$(creationId)/resonances/$(request.auth.uid))
+          )
+          ||
+          // Action 4: Verified community member casts an atomic appraisal upvote/downvote
+          (
+            existing().visibility == 'public'
+            && existing().poolStatus in ['appraisal', 'takedown_countdown']
+            && incoming().contentHash == existing().contentHash
+            && incoming().merkleRoot == existing().merkleRoot
+            && incoming().blockHash == existing().blockHash
+            && incoming().cid == existing().cid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'upvotes', 'downvotes', 'poolStatus', 'takedownDeadlineAt', 'queuedAt', 'updatedAt'
+            ])
+            && (
+              (incoming().upvotes == existing().upvotes + 1 && incoming().downvotes == existing().downvotes)
+              || (incoming().downvotes == existing().downvotes + 1 && incoming().upvotes == existing().upvotes)
+            )
+            && existsAfter(/databases/$(database)/documents/creations/$(creationId)/votes/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(creationId)
+        && existing().authorId == request.auth.uid;
+
+      // --- Subcollection: /creations/{creationId}/notes/{noteId} ---
+      match /notes/{noteId} {
+        allow get: if isValidId(creationId) && isValidId(noteId)
+          && (
+            get(/databases/$(database)/documents/creations/$(creationId)).data.visibility == 'public'
+            || (isSignedIn() && get(/databases/$(database)/documents/creations/$(creationId)).data.authorId == request.auth.uid)
+          );
+
+        allow list: if isValidId(creationId)
+          && (
+            get(/databases/$(database)/documents/creations/$(creationId)).data.visibility == 'public'
+            || (isSignedIn() && get(/databases/$(database)/documents/creations/$(creationId)).data.authorId == request.auth.uid)
+          );
+
+        allow create: if isVerifiedUser()
+          && isValidId(creationId)
+          && isValidId(noteId)
+          && isValidMarginNote(incoming(), creationId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/creations/$(creationId))
+          && get(/databases/$(database)/documents/creations/$(creationId)).data.visibility == 'public';
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(creationId)
+          && isValidId(noteId)
+          && existing().authorId == request.auth.uid;
+      }
+
+      // --- Subcollection: /creations/{creationId}/resonances/{userId} ---
+      match /resonances/{userId} {
+        allow get: if isValidId(creationId) && isValidId(userId) && isOwner(userId);
+        allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(creationId)
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidResonance(incoming(), creationId, userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/creations/$(creationId))
+          && get(/databases/$(database)/documents/creations/$(creationId)).data.visibility == 'public';
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // --- Subcollection: /creations/{creationId}/votes/{userId} ---
+      match /votes/{userId} {
+        allow get: if isValidId(creationId) && isValidId(userId) && isOwner(userId);
+        allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(creationId)
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidAppraisalVote(incoming(), creationId, userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/creations/$(creationId))
+          && get(/databases/$(database)/documents/creations/$(creationId)).data.visibility == 'public';
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // --- Collection: /users/{userId}/bookmarks/{creationId} ---
+    match /users/{userId}/bookmarks/{creationId} {
+      allow get: if isValidId(userId) && isValidId(creationId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(creationId)
+        && isOwner(userId)
+        && isValidBookmark(incoming(), userId, creationId)
+        && incoming().savedAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(creationId)
+        && isOwner(userId);
+    }
+  }
+}

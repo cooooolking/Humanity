@@ -1,0 +1,10 @@
+{
+  "name": "我是人 · 人类原始创作档案馆",
+  "description": "记录人类在漫长历史长河与未来中的粗糙、真实创作与灵魂独白，以质朴纸质与手写之美营造沉浸思考空间，支持多格式数字存档与去中心化区块链永久存证。",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,332 @@
+{
+  "entities": {
+    "Creation": {
+      "title": "Creation",
+      "description": "A human creative artifact or soul monologue sealed with a cryptographic chain proof.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Title of the human creation."
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the creator."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public display signature or pseudonym of the creator."
+        },
+        "era": {
+          "type": "string",
+          "enum": ["ancient", "manuscript", "contemporary", "future"],
+          "description": "Historical or future epoch category."
+        },
+        "eraLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Human-readable year or epoch inscription."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Historical or future numeric year (-30000 to 2500)."
+        },
+        "lat": {
+          "type": "number",
+          "description": "Latitude coordinate on Earth (-90 to 90)."
+        },
+        "lng": {
+          "type": "number",
+          "description": "Longitude coordinate on Earth (-180 to 180)."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 5 short classification tags."
+        },
+        "medium": {
+          "type": "string",
+          "enum": ["monologue", "sketch", "voice", "artifact"],
+          "description": "Original medium of the work."
+        },
+        "paperStyle": {
+          "type": "string",
+          "enum": ["xuan", "kraft", "stone"],
+          "description": "Paper texture tone for rendering."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000,
+          "description": "Body prose, poem, monologue, or descriptive note."
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Short archival summary excerpt."
+        },
+        "mediaDataUrl": {
+          "type": "string",
+          "maxLength": 180000,
+          "description": "Optional compressed sketch, image, or audio data URL."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional place or context of creation."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"],
+          "description": "Whether the creation is publicly visible in the community archive."
+        },
+        "resonanceCount": {
+          "type": "integer",
+          "description": "Number of human resonances recorded."
+        },
+        "poolStatus": {
+          "type": "string",
+          "enum": ["appraisal", "takedown_countdown", "queued_public", "world_live", "removed"],
+          "description": "Current community appraisal and public release queue lifecycle stage."
+        },
+        "upvotes": {
+          "type": "integer",
+          "description": "Community appraisal upvotes count."
+        },
+        "downvotes": {
+          "type": "integer",
+          "description": "Community appraisal downvotes count."
+        },
+        "revisionCount": {
+          "type": "integer",
+          "description": "How many times the creator has revised and resubmitted this work."
+        },
+        "takedownDeadlineAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional ISO deadline for takedown countdown revision window."
+        },
+        "queuedAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional ISO timestamp when item entered the 1,000/day public release queue."
+        },
+        "publishedAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional ISO timestamp when item was released into the World Earth."
+        },
+        "blockIndex": {
+          "type": "integer",
+          "description": "Sequential block height in the archival hash chain."
+        },
+        "previousHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hash of the preceding block."
+        },
+        "contentHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 digest of the canonical creation content."
+        },
+        "merkleRoot": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Merkle root over creation metadata and content chunks."
+        },
+        "blockHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Final SHA-256 block hash sealing this archive entry."
+        },
+        "cid": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9]+$",
+          "description": "Content-addressed permanent identifier derived from contentHash."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of archival creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last metadata update."
+        }
+      },
+      "required": [
+        "title",
+        "authorId",
+        "authorName",
+        "era",
+        "eraLabel",
+        "medium",
+        "paperStyle",
+        "content",
+        "excerpt",
+        "visibility",
+        "resonanceCount",
+        "blockIndex",
+        "previousHash",
+        "contentHash",
+        "merkleRoot",
+        "blockHash",
+        "cid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MarginNote": {
+      "title": "MarginNote",
+      "description": "A reader's quiet margin annotation on an archived human creation.",
+      "type": "object",
+      "properties": {
+        "creationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["creationId", "authorId", "authorName", "body", "createdAt"]
+    },
+    "Resonance": {
+      "title": "Resonance",
+      "description": "Per-user resonance record linked atomically to a creation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "creationId", "createdAt"]
+    },
+    "AppraisalVote": {
+      "title": "AppraisalVote",
+      "description": "Per-user upvote or downvote receipt in the community appraisal pool.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vote": {
+          "type": "string",
+          "enum": ["up", "down"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "creationId", "vote", "createdAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "User's private cherished archive item reference.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "creationId", "savedAt"]
+    }
+  },
+  "firestore": {
+    "/creations/{creationId}": {
+      "schema": { "$ref": "#/entities/Creation" },
+      "description": "Community archive of human creations, appraisal pool status, and cryptographic chain proofs."
+    },
+    "/creations/{creationId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/MarginNote" },
+      "description": "Margin annotations and appraisal comments left by readers on a creation."
+    },
+    "/creations/{creationId}/resonances/{userId}": {
+      "schema": { "$ref": "#/entities/Resonance" },
+      "description": "Atomic per-user resonance receipts for a creation."
+    },
+    "/creations/{creationId}/votes/{userId}": {
+      "schema": { "$ref": "#/entities/AppraisalVote" },
+      "description": "Atomic per-user appraisal upvote/downvote receipts."
+    },
+    "/users/{userId}/bookmarks/{creationId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Private collection of creations cherished by a signed-in user."
+    }
+  }
+}
